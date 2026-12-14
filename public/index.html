@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0F3B3A">
+<title>The Chameleon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--pond:#0F3B3A;--deep:#082524;--leaf:#3C9A6B;--sun:#F2C14E;--coral:#FF6B57;--mist:#EAF2EC;--skin:#1B5C4F}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--deep);color:var(--mist);font-family:'Bricolage Grotesque',system-ui,sans-serif;overscroll-behavior:none}
+body{background:radial-gradient(120% 80% at 50% 0%,#17524D 0%,var(--pond) 45%,var(--deep) 100%) fixed}
+#app{min-height:100dvh;display:flex;flex-direction:column;gap:14px;max-width:480px;margin:0 auto;padding:max(22px,env(safe-area-inset-top)) 20px max(22px,env(safe-area-inset-bottom))}
+h1{font-size:clamp(40px,13vw,58px);line-height:.95;margin:8px 0 0;font-weight:800;letter-spacing:-.02em}
+h2{font-size:28px;margin:0;font-weight:800;letter-spacing:-.01em}
+p{margin:0;line-height:1.35;color:#BFD3C8}
+.sub{font-size:17px}
+input{width:100%;padding:15px 16px;border-radius:14px;border:2px solid #2A6B5E;background:#0B2E2C;color:var(--mist);font:inherit;font-size:17px;outline:none}
+input:focus-visible{border-color:var(--sun)}
+.btn{width:100%;padding:17px;border:0;border-radius:16px;background:var(--sun);color:#1B1403;font:inherit;font-weight:800;font-size:18px;cursor:pointer}
+.btn:active{transform:scale(.98)}
+.btn:focus-visible,.pick:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.btn.ghost{background:transparent;color:var(--mist);border:2px solid #2A6B5E}
+.btn.coral{background:var(--coral);color:#fff}
+.btn:disabled{opacity:.4}
+.row{display:flex;gap:10px}
+.err{color:var(--coral);min-height:20px;font-weight:700}
+.notice{background:#3B2A1E;border-radius:12px;padding:10px 14px;color:var(--sun)}
+.code{font-size:72px;font-weight:800;letter-spacing:.12em;text-align:center;color:var(--sun);margin:4px 0}
+.list{display:flex;flex-direction:column;gap:8px}
+.pl{display:flex;align-items:center;gap:10px;background:#0B2E2C;border-radius:14px;padding:13px 15px;font-size:18px;font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--leaf);flex:none}
+.dot.off{background:#53706A}
+.tag{margin-left:auto;font-size:14px;font-weight:700;color:var(--sun)}
+.grow{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px}
+.eye{position:relative;width:min(74vw,300px);aspect-ratio:1;border-radius:50%;overflow:hidden;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+ background:radial-gradient(circle closest-side,#06201F 0 58%,var(--sun) 59% 76%,#C98F1E 77% 90%,var(--leaf) 91%);box-shadow:0 0 0 8px var(--skin),0 24px 50px #0009}
+.lid{position:absolute;left:0;right:0;height:50.5%;background:radial-gradient(circle at 30% 20%,#2C8070,#1B5C4F 60%,#154A40);transition:transform .16s ease-out}
+.lid.t{top:0;border-bottom:3px solid #0A2F2A}
+.lid.b{bottom:0;border-top:3px solid #0A2F2A}
+.eye.open .lid.t{transform:translateY(-101%)}
+.eye.open .lid.b{transform:translateY(101%)}
+.word{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:0 20%;font-weight:800;font-size:clamp(20px,6.5vw,30px);line-height:1.05;color:#fff;opacity:0;transition:opacity .08s;overflow-wrap:anywhere}
+.eye.open .word{opacity:1}
+.word.imp{color:var(--coral)}
+.hint{text-align:center;font-size:17px;min-height:46px}
+.pick{width:100%;text-align:left;padding:16px;border-radius:14px;border:2px solid #2A6B5E;background:#0B2E2C;color:var(--mist);font:inherit;font-size:19px;font-weight:700;cursor:pointer}
+.pick.sel{border-color:var(--sun);background:#26401F}
+.bar{height:8px;border-radius:4px;background:var(--leaf);margin-top:8px}
+.bar.imp{background:var(--coral)}
+.res{background:#0B2E2C;border-radius:14px;padding:13px 15px;font-size:18px;font-weight:700}
+.res .top{display:flex;justify-content:space-between;gap:8px}
+.big{font-size:34px;font-weight:800;line-height:1.05}
+.reveal{font-size:44px;font-weight:800;text-align:center;color:var(--sun);overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){.lid{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const socket = io();
+let S = null, held = false, armed = false, armTimer = null;
+let sess = JSON.parse(sessionStorage.getItem('cham') || 'null');
+const saved = JSON.parse(localStorage.getItem('cham-id') || '{}');
+
+socket.on('connect', () => {
+  if (sess) socket.emit('resume', sess, r => { if (!r.ok) { sessionStorage.removeItem('cham'); sess = null; S = null; draw(); } });
+  else draw();
+});
+socket.on('state', s => { S = s; draw(); });
+
+const nick = u => (S.players.find(p => p.u === u) || {}).n || '?';
+const plural = (n, a, b) => n === 1 ? a : b;
+
+function draw() {
+  const app = $('#app');
+  if (!S) return app.innerHTML = joinHTML();
+  app.innerHTML = ({ lobby: lobbyHTML, play: playHTML, vote: voteHTML, result: resultHTML })[S.phase]();
+}
+
+function joinHTML() {
+  return `<h1>The<br>Chameleon</h1>
+  <p class="sub">Una parola segreta. Un solo giocatore non la conosce. Trovalo.</p>
+  <input id="nick" placeholder="Nickname" maxlength="16" autocomplete="off" value="${esc(saved.nick || '')}">
+  <input id="user" placeholder="Username" maxlength="20" autocapitalize="none" autocomplete="off" value="${esc(saved.username || '')}">
+  <input id="pw" type="password" placeholder="Password" autocomplete="off">
+  <div class="err" id="err"></div>
+  <button class="btn" data-act="create">Crea un tavolo</button>
+  <input id="code" placeholder="Codice tavolo" maxlength="4" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;text-align:center;letter-spacing:.3em">
+  <button class="btn ghost" data-act="join">Entra nel tavolo</button>`;
+}
+
+function lobbyHTML() {
+  const host = S.host === S.you, n = S.players.filter(p => p.on).length;
+  return `<h2>Tavolo</h2>
+  <p>Fai inserire questo codice agli altri giocatori.</p>
+  <div class="code">${S.code}</div>
+  ${S.notice ? `<div class="notice">${esc(S.notice)}</div>` : ''}
+  <div class="list">${S.players.map(p => `<div class="pl"><span class="dot ${p.on ? '' : 'off'}"></span>${esc(p.n)}${p.u === S.host ? '<span class="tag">host</span>' : ''}</div>`).join('')}</div>
+  <p>${n} giocatori · ${Math.max(1, Math.floor(n / 4))} ${plural(Math.max(1, Math.floor(n / 4)), 'camaleonte', 'camaleonti')} (uno ogni 4 giocatori)</p>
+  <div style="flex:1"></div>
+  ${host ? `<button class="btn" data-act="start" ${n < 3 ? 'disabled' : ''}>${n < 3 ? 'Servono almeno 3 giocatori' : 'Inizia la partita'}</button>` : `<p style="text-align:center">Aspetta che ${esc(nick(S.host))} inizi la partita.</p>`}
+  <button class="btn ghost" data-act="leave">Esci dal tavolo</button>`;
+}
+
+function playHTML() {
+  if (!S.inRound) return `<h2>Round in corso</h2><p>Sei entrato dopo l’inizio. Giocherai dal prossimo round.</p>`;
+  const w = S.isImp ? `<span class="word imp">Sei il camaleonte</span>` : `<span class="word">${esc(S.secret)}</span>`;
+  return `<div style="text-align:center"><p>Inizia a parlare</p><h2>${esc(nick(S.starter))}</h2></div>
+  <div class="grow">
+    <div class="eye ${held ? 'open' : ''}" id="eye" role="button" aria-label="Tieni premuto per vedere la parola">
+      <div class="word ${S.isImp ? 'imp' : ''}">${S.isImp ? 'Sei il camaleonte' : esc(S.secret)}</div>
+      <div class="lid t"></div><div class="lid b"></div>
+    </div>
+    <p class="hint" id="hint">${held ? 'Rilascia per nascondere' : 'Tieni premuto l’occhio per vedere la tua parola'}</p>
+  </div>
+  <p style="text-align:center">${S.nImp} ${plural(S.nImp, 'camaleonte', 'camaleonti')} tra voi. Dite una parola a testa, a voce.</p>
+  <button class="btn" data-act="finish">${armed ? 'Sicuro? Tocca di nuovo' : 'Tutti pronti: vota'}</button>`;
+}
+
+function voteHTML() {
+  if (!S.inRound) return `<h2>Votazione in corso</h2><p>Aspetta il prossimo round.</p>`;
+  return `<h2>Chi è il camaleonte?</h2>
+  <p>${S.nImp} ${plural(S.nImp, 'camaleonte', 'camaleonti')} tra voi. Hanno votato ${S.voted} su ${S.total}. Puoi cambiare voto finché non votano tutti.</p>
+  <div class="list">${S.players.filter(p => p.r && p.u !== S.you).map(p => `<button class="pick ${S.myVote === p.u ? 'sel' : ''}" data-act="vote" data-u="${esc(p.u)}">${esc(p.n)}</button>`).join('')}</div>`;
+}
+
+function resultHTML() {
+  const r = S.result, host = S.host === S.you, k = r.impostors.length, c = r.caught.length;
+  const head = c === k ? 'Scoperti!' : c === 0 ? 'Camaleonte salvo!' : `Scoperti ${c} su ${k}`;
+  const sub = c === 0 ? 'Nessun camaleonte è stato scoperto.' : `${c === k ? plural(k, 'Il camaleonte è stato scoperto', 'I camaleonti sono stati scoperti') : 'Chi è stato scoperto'}: ora ${plural(c, 'può', 'possono')} provare a indovinare la parola, a voce.`;
+  const rows = Object.keys(r.tally).sort((a, b) => r.tally[b] - r.tally[a]);
+  const max = Math.max(1, ...Object.values(r.tally));
+  return `<div class="big">${head}</div><p class="sub">${sub}${r.tie ? ' Pareggio di voti: gli accusati sono più del previsto.' : ''}</p>
+  <div class="list">${rows.map(u => { const imp = r.impostors.includes(u); return `<div class="res"><div class="top"><span>${imp ? '🦎 ' : ''}${esc(nick(u))}</span><span>${r.tally[u]} ${plural(r.tally[u], 'voto', 'voti')}</span></div><div class="bar ${imp ? 'imp' : ''}" style="width:${Math.max(3, r.tally[u] / max * 100)}%"></div></div>`; }).join('')}</div>
+  ${r.revealed ? `<p style="text-align:center">La parola era</p><div class="reveal">${esc(r.word)}</div>` : `<button class="btn ghost" data-act="reveal">Mostra la parola a tutti</button>`}
+  <div style="flex:1"></div>
+  ${host ? `<button class="btn" data-act="start">Nuovo round</button>` : `<p style="text-align:center">Aspetta che ${esc(nick(S.host))} avvii il prossimo round.</p>`}
+  <button class="btn ghost" data-act="leave">Esci dal tavolo</button>`;
+}
+
+// Occhio: aperto solo mentre il dito è premuto
+function setHeld(v) {
+  if (held === v) return;
+  held = v;
+  const eye = $('#eye'); if (!eye) return;
+  eye.classList.toggle('open', v);
+  $('#hint').textContent = v ? 'Rilascia per nascondere' : 'Tieni premuto l’occhio per vedere la tua parola';
+  if (v && navigator.vibrate) navigator.vibrate(12);
+}
+document.addEventListener('pointerdown', e => { if (e.target.closest('#eye')) { e.preventDefault(); setHeld(true); } });
+['pointerup', 'pointercancel', 'blur'].forEach(ev => window.addEventListener(ev, () => setHeld(false)));
+document.addEventListener('visibilitychange', () => setHeld(false));
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+function join(create) {
+  const d = { nick: $('#nick').value.trim(), username: $('#user').value.trim().toLowerCase(), password: $('#pw').value, code: $('#code').value.trim().toUpperCase(), create };
+  localStorage.setItem('cham-id', JSON.stringify({ nick: d.nick, username: d.username }));
+  socket.emit('join', d, r => {
+    if (!r.ok) return $('#err').textContent = r.error;
+    sess = { code: r.code, username: d.username, token: r.token };
+    sessionStorage.setItem('cham', JSON.stringify(sess));
+  });
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'create') join(true);
+  else if (a === 'join') join(false);
+  else if (a === 'start') socket.emit('start');
+  else if (a === 'reveal') socket.emit('reveal');
+  else if (a === 'vote') socket.emit('vote', b.dataset.u);
+  else if (a === 'leave') { socket.emit('leave'); sessionStorage.removeItem('cham'); sess = null; S = null; draw(); }
+  else if (a === 'finish') {
+    if (!armed) { armed = true; b.textContent = 'Sicuro? Tocca di nuovo'; armTimer = setTimeout(() => { armed = false; if (S && S.phase === 'play') draw(); }, 3000); }
+    else { armed = false; clearTimeout(armTimer); socket.emit('finish'); }
+  }
+});
+</script>
+</body>
+</html>
