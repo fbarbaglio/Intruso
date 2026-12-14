@@ -3,7 +3,7 @@ const http = require('http');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
 
-const WORDS = [...new Set(require('./words'))];
+const WORDS = [...new Set([...require('./words'), ...require('./words2')])];
 console.log('Parole disponibili:', WORDS.length);
 
 const app = express();
@@ -12,10 +12,8 @@ app.get('/health', (q, r) => r.send('ok'));
 const server = http.createServer(app);
 const io = new Server(server);
 
-const users = new Map(); // username -> hash password (solo pro forma)
 const rooms = new Map();
 
-const hash = p => crypto.createHash('sha256').update('chameleon:' + p).digest('hex');
 const rid = () => crypto.randomBytes(12).toString('hex');
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
@@ -128,26 +126,23 @@ io.on('connection', socket => {
   socket.on('join', (d, cb) => {
     d = d || {};
     const nick = String(d.nick || '').trim().slice(0, 16);
-    const username = String(d.username || '').trim().toLowerCase().slice(0, 20);
-    const pw = String(d.password || '');
-    if (!nick || username.length < 2 || !pw) return cb({ ok: false, error: 'Compila nickname, username (almeno 2 caratteri) e password.' });
+    if (!nick) return cb({ ok: false, error: 'Scrivi un nickname.' });
+    const username = nick.toLowerCase(); // il nickname è l'identità nel tavolo
     let room;
-    if (d.create) room = null;
-    else {
+    if (!d.create) {
       room = rooms.get(String(d.code || '').trim().toUpperCase());
       if (!room) return cb({ ok: false, error: 'Tavolo non trovato. Controlla il codice.' });
     }
-    const h = hash(pw);
-    if (users.has(username) && users.get(username) !== h) return cb({ ok: false, error: 'Questo username esiste già con un’altra password.' });
-    users.set(username, h);
     if (!room) room = newRoom(username);
     let p = room.players.get(username);
     if (!p) {
       if (room.phase === 'play' || room.phase === 'vote') return cb({ ok: false, error: 'Round in corso: entra quando finisce.' });
-      if ([...room.players.values()].some(x => x.nick.toLowerCase() === nick.toLowerCase())) return cb({ ok: false, error: 'Nickname già usato in questo tavolo.' });
       p = { username, nick, token: rid(), online: true, sid: null };
       room.players.set(username, p);
-    } else { p.nick = nick; p.token = rid(); }
+    } else {
+      if (p.online) return cb({ ok: false, error: 'Nickname già usato da un giocatore connesso.' });
+      p.nick = nick; p.token = rid(); // rientro di un giocatore disconnesso
+    }
     attach(socket, room, p);
     cb({ ok: true, code: room.code, token: p.token });
   });

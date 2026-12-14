@@ -88,8 +88,6 @@ function joinHTML() {
   return `<h1>The<br>Chameleon</h1>
   <p class="sub">Una parola segreta. Un solo giocatore non la conosce. Trovalo.</p>
   <input id="nick" placeholder="Nickname" maxlength="16" autocomplete="off" value="${esc(saved.nick || '')}">
-  <input id="user" placeholder="Username" maxlength="20" autocapitalize="none" autocomplete="off" value="${esc(saved.username || '')}">
-  <input id="pw" type="password" placeholder="Password" autocomplete="off">
   <div class="err" id="err"></div>
   <button class="btn" data-act="create">Crea un tavolo</button>
   <input id="code" placeholder="Codice tavolo" maxlength="4" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;text-align:center;letter-spacing:.3em">
@@ -160,11 +158,11 @@ document.addEventListener('visibilitychange', () => setHeld(false));
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 function join(create) {
-  const d = { nick: $('#nick').value.trim(), username: $('#user').value.trim().toLowerCase(), password: $('#pw').value, code: $('#code').value.trim().toUpperCase(), create };
-  localStorage.setItem('cham-id', JSON.stringify({ nick: d.nick, username: d.username }));
+  const d = { nick: $('#nick').value.trim(), code: $('#code').value.trim().toUpperCase(), create };
+  localStorage.setItem('cham-id', JSON.stringify({ nick: d.nick }));
   socket.emit('join', d, r => {
     if (!r.ok) return $('#err').textContent = r.error;
-    sess = { code: r.code, username: d.username, token: r.token };
+    sess = { code: r.code, username: d.nick.toLowerCase(), token: r.token };
     sessionStorage.setItem('cham', JSON.stringify(sess));
   });
 }
