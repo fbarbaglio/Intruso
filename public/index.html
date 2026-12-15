@@ -53,6 +53,7 @@ input:focus-visible{border-color:var(--sun)}
 .bar.imp{background:var(--coral)}
 .res{background:#0B2E2C;border-radius:14px;padding:13px 15px;font-size:18px;font-weight:700}
 .res .top{display:flex;justify-content:space-between;gap:8px}
+.step{display:flex;align-items:center;gap:14px}.sbtn{width:44px;height:44px;border-radius:12px;border:2px solid #2A6B5E;background:transparent;color:var(--mist);font:inherit;font-size:24px;font-weight:800;cursor:pointer}.sbtn:disabled{opacity:.3}
 .big{font-size:34px;font-weight:800;line-height:1.05}
 .reveal{font-size:44px;font-weight:800;text-align:center;color:var(--sun);overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){.lid{transition:none}}
@@ -94,6 +95,11 @@ function joinHTML() {
   <button class="btn ghost" data-act="join">Entra nel tavolo</button>`;
 }
 
+function cfgHTML(host) {
+  const c = S.cfg;
+  return `<div class="res"><div class="top"><span>Camaleonti</span>${host ? `<span class="step"><button class="sbtn" data-act="imp" data-d="-1" aria-label="Meno camaleonti" ${c.n <= 1 ? 'disabled' : ''}>−</button><b>${c.n}</b><button class="sbtn" data-act="imp" data-d="1" aria-label="Più camaleonti" ${c.n >= c.max ? 'disabled' : ''}>+</button></span>` : `<span>${c.n}</span>`}</div></div>`;
+}
+
 function lobbyHTML() {
   const host = S.host === S.you, n = S.players.filter(p => p.on).length;
   return `<h2>Tavolo</h2>
@@ -101,7 +107,8 @@ function lobbyHTML() {
   <div class="code">${S.code}</div>
   ${S.notice ? `<div class="notice">${esc(S.notice)}</div>` : ''}
   <div class="list">${S.players.map(p => `<div class="pl"><span class="dot ${p.on ? '' : 'off'}"></span>${esc(p.n)}${p.u === S.host ? '<span class="tag">host</span>' : ''}</div>`).join('')}</div>
-  <p>${n} giocatori · ${Math.max(1, Math.floor(n / 4))} ${plural(Math.max(1, Math.floor(n / 4)), 'camaleonte', 'camaleonti')} (uno ogni 4 giocatori)</p>
+  <p>${n} giocatori online</p>
+  ${cfgHTML(host)}
   <div style="flex:1"></div>
   ${host ? `<button class="btn" data-act="start" ${n < 3 ? 'disabled' : ''}>${n < 3 ? 'Servono almeno 3 giocatori' : 'Inizia la partita'}</button>` : `<p style="text-align:center">Aspetta che ${esc(nick(S.host))} inizi la partita.</p>`}
   <button class="btn ghost" data-act="leave">Esci dal tavolo</button>`;
@@ -139,6 +146,7 @@ function resultHTML() {
   <div class="list">${rows.map(u => { const imp = r.impostors.includes(u); return `<div class="res"><div class="top"><span>${imp ? '🦎 ' : ''}${esc(nick(u))}</span><span>${r.tally[u]} ${plural(r.tally[u], 'voto', 'voti')}</span></div><div class="bar ${imp ? 'imp' : ''}" style="width:${Math.max(3, r.tally[u] / max * 100)}%"></div></div>`; }).join('')}</div>
   ${r.revealed ? `<p style="text-align:center">La parola era</p><div class="reveal">${esc(r.word)}</div>` : `<button class="btn ghost" data-act="reveal">Mostra la parola a tutti</button>`}
   <div style="flex:1"></div>
+  ${cfgHTML(host)}
   ${host ? `<button class="btn" data-act="start">Nuovo round</button>` : `<p style="text-align:center">Aspetta che ${esc(nick(S.host))} avvii il prossimo round.</p>`}
   <button class="btn ghost" data-act="leave">Esci dal tavolo</button>`;
 }
@@ -173,6 +181,7 @@ document.addEventListener('click', e => {
   if (a === 'create') join(true);
   else if (a === 'join') join(false);
   else if (a === 'start') socket.emit('start');
+  else if (a === 'imp') socket.emit('setImp', S.cfg.n + Number(b.dataset.d));
   else if (a === 'reveal') socket.emit('reveal');
   else if (a === 'vote') socket.emit('vote', b.dataset.u);
   else if (a === 'leave') { socket.emit('leave'); sessionStorage.removeItem('cham'); sess = null; S = null; draw(); }

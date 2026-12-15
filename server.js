@@ -29,11 +29,14 @@ function newRoom(host) {
   const room = {
     code: newCode(), host, phase: 'lobby', players: new Map(), round: [],
     impostors: new Set(), word: null, starter: null, votes: new Map(),
-    used: new Set(), revealed: false, result: null, notice: '', touched: Date.now(),
+    used: new Set(), setting: null, revealed: false, result: null, notice: '', touched: Date.now(),
   };
   rooms.set(room.code, room);
   return room;
 }
+
+const maxImp = n => Math.max(1, Math.floor(n / 2));
+const effImp = (room, n) => Math.min(maxImp(n), Math.max(1, room.setting == null ? Math.floor(n / 4) : room.setting));
 
 const onlineRound = room => room.round.filter(u => { const p = room.players.get(u); return p && p.online; });
 
@@ -43,6 +46,8 @@ function view(room, p) {
     players: [...room.players.values()].map(x => ({ u: x.username, n: x.nick, on: x.online, r: room.round.includes(x.username) })),
     nImp: room.impostors.size,
   };
+  const onl = [...room.players.values()].filter(x => x.online).length;
+  v.cfg = { n: effImp(room, onl), max: maxImp(onl) };
   if (room.phase !== 'lobby') {
     v.inRound = room.round.includes(p.username);
     v.isImp = room.impostors.has(p.username);
@@ -66,7 +71,7 @@ function startRound(room) {
   room.word = pick(pool);
   room.used.add(room.word);
   room.round = ps.map(p => p.username);
-  const k = Math.max(1, Math.floor(ps.length / 4)); // 1 impostore ogni 4 giocatori
+  const k = effImp(room, ps.length); // scelto dall'host (default: 1 ogni 4 giocatori)
   room.impostors = new Set(shuffle(room.round).slice(0, k));
   room.starter = pick(room.round);
   room.votes = new Map();
@@ -161,6 +166,15 @@ io.on('connection', socket => {
     if (!c || c.room.host !== c.p.username || !['lobby', 'result'].includes(c.room.phase)) return;
     const err = startRound(c.room);
     if (err) { c.room.notice = err; }
+    emitRoom(c.room);
+  });
+
+  socket.on('setImp', n => {
+    const c = ctx(socket);
+    if (!c || c.room.host !== c.p.username || !['lobby', 'result'].includes(c.room.phase)) return;
+    n = parseInt(n, 10);
+    if (!Number.isFinite(n)) return;
+    c.room.setting = n;
     emitRoom(c.room);
   });
 
